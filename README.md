@@ -1,19 +1,17 @@
 # Knowly
 
-Enterprise AI knowledge and research assistant built with Next.js, FastAPI, PostgreSQL, Redis, and optional external AI/search providers.
+Knowly helps teams turn their documents into a private, searchable knowledge base. Upload material, wait for it to be prepared, and ask questions in everyday language.
 
-## What it provides
+The app is built with Next.js and FastAPI, and includes PostgreSQL, Redis, Apache Tika, and optional AI-powered reranking and answers.
 
-- Tenant-isolated document workspaces
-- JWT authentication and administrator role controls
-- PDF, DOCX, CSV, and text upload
-- Local text extraction plus Apache Tika fallback
-- 512-token-class document chunking
-- Tenant-filtered hybrid-style BM25 scoring and optional Cohere reranking
-- Grounded answers with source citations
-- Optional OpenAI generation
-- Docker Compose deployment with PostgreSQL, Redis, Tika, Next.js, FastAPI, and Nginx
-- Health endpoint, security headers, upload limits, CI, and automated API tests
+## What you can do
+
+- Create a private workspace
+- Sign in with an email address and workspace ID
+- Upload PDF, Word, CSV, and text documents
+- Track when a document is ready to search
+- Ask questions and see supporting passages
+- Keep one workspace separate from every other workspace
 
 ## Architecture
 

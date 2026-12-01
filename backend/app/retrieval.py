@@ -71,7 +71,7 @@ def rerank(
 
 def grounded_answer(query: str, results: list[tuple[DocumentChunk, float]]) -> str:
     if not results:
-        return "I could not find relevant information in the documents available to your organization."
+        return "I could not find an answer in the documents available to this workspace."
 
     if settings.openai_api_key:
         context = "\n\n".join(
@@ -86,7 +86,7 @@ def grounded_answer(query: str, results: list[tuple[DocumentChunk, float]]) -> s
                     "model": settings.openai_model,
                     "temperature": 0,
                     "messages": [
-                        {"role": "system", "content": "Answer only from the supplied context. If unsupported, say that it is not stated. Cite sources using [n]."},
+                        {"role": "system", "content": "Answer in clear, natural language using only the supplied context. If the context does not answer the question, say so plainly. Cite sources using [n]."},
                         {"role": "user", "content": f"Context:\n{context}\n\nQuestion:\n{query}"},
                     ],
                 },

@@ -21,6 +21,22 @@ type Citation = {
   excerpt: string;
 };
 
+const documentStatusLabels: Record<DocumentItem["status"], string> = {
+  uploaded: "Waiting to process",
+  processing: "Reading document",
+  indexed: "Ready to search",
+  failed: "Could not process",
+};
+
+async function readError(response: Response, fallback: string) {
+  try {
+    const body = await response.json();
+    return typeof body.detail === "string" ? body.detail : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function Home() {
   const [token, setToken] = useState("");
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -28,7 +44,8 @@ export default function Home() {
   const [answer, setAnswer] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
   const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [tenantId, setTenantId] = useState("");
 
@@ -62,19 +79,25 @@ export default function Home() {
     setError("");
 
     const data = new FormData(event.currentTarget);
-    const response = await fetch(`${API_URL}/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        tenant_name: data.get("tenant"),
-        email: data.get("email"),
-        password: data.get("password"),
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenant_name: data.get("tenant"),
+          email: data.get("email"),
+          password: data.get("password"),
+        }),
+      });
+    } catch {
+      setError("We could not reach the service. Please try again.");
+      return;
+    }
     const body = await response.json();
 
     if (!response.ok) {
-      setError(body.detail || "Registration failed");
+      setError(typeof body.detail === "string" ? body.detail : "We could not create this workspace.");
       return;
     }
 
@@ -89,19 +112,25 @@ export default function Home() {
     setError("");
 
     const data = new FormData(event.currentTarget);
-    const response = await fetch(`${API_URL}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        tenant_id: data.get("tenant_id"),
-        email: data.get("email"),
-        password: data.get("password"),
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenant_id: data.get("tenant_id"),
+          email: data.get("email"),
+          password: data.get("password"),
+        }),
+      });
+    } catch {
+      setError("We could not reach the service. Please try again.");
+      return;
+    }
     const body = await response.json();
 
     if (!response.ok) {
-      setError(body.detail || "Login failed");
+      setError(typeof body.detail === "string" ? body.detail : "We could not sign you in.");
       return;
     }
 
@@ -117,16 +146,22 @@ export default function Home() {
     const data = new FormData(event.currentTarget);
     const file = data.get("file") as File;
     if (!file?.size) return;
-    setLoading(true);
-    const response = await fetch(`${API_URL}/documents`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: data,
-    });
-    setLoading(false);
+    setIsUploading(true);
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/documents`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: data,
+      });
+    } catch {
+      setIsUploading(false);
+      setError("The upload could not be completed. Please try again.");
+      return;
+    }
+    setIsUploading(false);
     if (!response.ok) {
-      const body = await response.json();
-      setError(body.detail || "Upload failed");
+      setError(await readError(response, "We could not upload this document."));
       return;
     }
     const document = await response.json();
@@ -136,16 +171,23 @@ export default function Home() {
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setLoading(true);
-    const response = await fetch(`${API_URL}/chat/query`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ question, top_k: 5 }),
-    });
-    setLoading(false);
+    setIsAsking(true);
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/chat/query`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ question, top_k: 5 }),
+      });
+    } catch {
+      setIsAsking(false);
+      setError("We could not answer that just now. Please try again.");
+      return;
+    }
+    setIsAsking(false);
     const body = await response.json();
     if (!response.ok) {
-      setError(body.detail || "Question failed");
+      setError(typeof body.detail === "string" ? body.detail : "We could not answer that question.");
       return;
     }
     setAnswer(body.answer);
@@ -165,12 +207,12 @@ export default function Home() {
         <h1>Welcome to <span style={{ color: "#4f67d7" }}>Knowly</span></h1>
         {authMode === "register" ? (
           <>
-            <p>Create your workspace to start indexing organizational knowledge.</p>
+            <p>Bring your team's documents together, then ask questions in plain language.</p>
             <form onSubmit={register}>
               <input name="tenant" placeholder="Workspace name" required minLength={2} />
-              <input name="email" type="email" placeholder="Work email" required />
-              <input name="password" type="password" placeholder="Password (12+ characters)" required minLength={12} />
-              <button type="submit">Create workspace</button>
+              <input name="email" type="email" placeholder="Email address" required />
+              <input name="password" type="password" placeholder="Choose a password (12+ characters)" required minLength={12} />
+              <button type="submit">Create my workspace</button>
             </form>
             <button className="text-button" type="button" onClick={() => { setError(""); setAuthMode("login"); }}>
               Sign in to an existing workspace
@@ -199,13 +241,18 @@ export default function Home() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">Knowly<span>.</span></div>
-        <h2>Knowledge base</h2>
+        <h2>Your documents</h2>
+        {documents.length === 0 && <p className="empty-state">No documents yet. Add one to get started.</p>}
         {documents.map((document) => (
           <div className="document" key={document.id}>
             <div>{document.filename}</div>
             <div className="document-status">
-              {document.status} · {document.chunk_count} chunks
+              {documentStatusLabels[document.status]}
+              {document.status === "indexed" && ` · ${document.chunk_count} sections`}
             </div>
+            {document.status === "failed" && document.error && (
+              <div className="document-error">{document.error}</div>
+            )}
           </div>
         ))}
       </aside>
@@ -218,26 +265,28 @@ export default function Home() {
         </div>
 
         <section className="card" style={{ marginTop: 24 }}>
-          <h2>Upload document</h2>
+          <h2>Add a document</h2>
+          <p className="section-help">PDF, Word, CSV, or plain text documents are supported.</p>
           <form className="upload-row" onSubmit={upload}>
             <input name="file" type="file" accept=".pdf,.docx,.csv,.txt" required />
-            <button type="submit" disabled={loading}>Upload</button>
+            <button type="submit" disabled={isUploading}>{isUploading ? "Uploading..." : "Add document"}</button>
           </form>
         </section>
 
         <section className="card" style={{ marginTop: 16 }}>
-          <h2>Ask your knowledge base</h2>
+          <h2>Ask your documents</h2>
+          <p className="section-help">Answers are drawn from the documents in this workspace.</p>
           <form className="query-row" onSubmit={ask}>
             <input
               type="text"
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
-              placeholder="Ask a grounded question..."
+              placeholder="What would you like to know?"
               minLength={3}
               maxLength={4000}
               required
             />
-            <button type="submit" disabled={loading}>Ask</button>
+            <button type="submit" disabled={isAsking}>{isAsking ? "Thinking..." : "Ask"}</button>
           </form>
 
           {answer && <div className="answer">{answer}</div>}

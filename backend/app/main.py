@@ -81,7 +81,10 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, _exc: Exception):
     logger.exception("Unhandled request error", extra={"path": request.url.path})
-    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content={"detail": "Internal server error"})
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Something went wrong. Please try again."},
+    )
 
 
 @app.get("/health")
@@ -96,7 +99,10 @@ def ready(db: Session = Depends(get_db)) -> dict[str, str]:
         return {"status": "ready", "service": "knowly-api"}
     except Exception as exc:
         logger.exception("Database readiness check failed")
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database unavailable") from exc
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The service is temporarily unavailable.",
+        ) from exc
 
 
 @app.post("/auth/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -129,7 +135,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         )
     )
     if not user or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The email, workspace ID, or password is incorrect.",
+        )
     return TokenResponse(
         access_token=create_access_token(user),
         tenant_id=user.tenant_id,
