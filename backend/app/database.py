@@ -9,7 +9,13 @@ from .models import Base
 
 
 connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, pool_pre_ping=True, connect_args=connect_args)
+engine_options: dict[str, object] = {
+    "pool_pre_ping": True,
+    "connect_args": connect_args,
+}
+if settings.database_url.startswith("postgresql"):
+    engine_options.update(pool_size=10, max_overflow=20, pool_recycle=1800)
+engine = create_engine(settings.database_url, **engine_options)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

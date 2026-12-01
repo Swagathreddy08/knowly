@@ -51,6 +51,12 @@ def test_health(client):
     assert response.json()["status"] == "ok"
 
 
+def test_ready(client):
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+
+
 def test_registration_and_login(client):
     registered = register(client)
     response = client.post(

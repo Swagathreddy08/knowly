@@ -44,10 +44,14 @@ Create environment configuration:
 Copy-Item .env.example .env
 ```
 
-Set a secret of at least 32 characters in `.env`:
+Set strong secrets and explicit URLs in `.env`:
 
 ```text
 JWT_SECRET=replace-with-a-long-random-secret
+POSTGRES_PASSWORD=replace-with-a-strong-postgres-password
+REDIS_PASSWORD=replace-with-a-strong-redis-password
+DATABASE_URL=postgresql+psycopg://knowly:replace-with-a-strong-postgres-password@postgres:5432/knowly
+CORS_ORIGINS=http://localhost
 ```
 
 Start the production-style stack:

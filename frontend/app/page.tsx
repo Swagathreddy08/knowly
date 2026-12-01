@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 const TOKEN_KEY = "knowly_token";
 
 type DocumentItem = {
@@ -42,10 +42,15 @@ export default function Home() {
       });
       if (response.ok) {
         setDocuments(await response.json());
+      } else if (response.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        setToken("");
       }
     }
 
     void loadDocuments();
+    const interval = window.setInterval(() => void loadDocuments(), 3000);
+    return () => window.clearInterval(interval);
   }, [token]);
 
   async function register(event: FormEvent<HTMLFormElement>) {

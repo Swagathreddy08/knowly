@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,7 +15,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -32,6 +33,8 @@ from .schemas import (
     TokenResponse,
 )
 from .security import create_access_token, get_current_user, hash_password, require_admin, verify_password
+
+logger = logging.getLogger("knowly")
 
 
 @asynccontextmanager
@@ -80,12 +83,18 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "knowly-api"}
 
 
+@app.get("/ready")
+def ready(db: Session = Depends(get_db)) -> dict[str, str]:
+    try:
+        db.execute(text("SELECT 1"))
+        return {"status": "ready", "service": "knowly-api"}
+    except Exception as exc:
+        logger.exception("Database readiness check failed")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database unavailable") from exc
+
+
 @app.post("/auth/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: TenantRegistration, db: Session = Depends(get_db)):
-    existing = db.scalar(select(User).where(User.email == str(payload.email)))
-    if existing:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
-
     tenant = Tenant(name=payload.tenant_name)
     db.add(tenant)
     db.flush()
@@ -176,6 +185,8 @@ async def upload_document(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Filename is required")
     allowed = {
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -186,8 +197,11 @@ async def upload_document(
     if content_type not in allowed:
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported file type")
 
-    data = await file.read(settings.max_upload_size_mb * 1024 * 1024 + 1)
-    if len(data) > settings.max_upload_size_mb * 1024 * 1024:
+    max_bytes = settings.max_upload_size_mb * 1024 * 1024
+    data = await file.read(max_bytes + 1)
+    if not data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty")
+    if len(data) > max_bytes:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File is too large")
 
     tenant_dir = settings.upload_dir / user.tenant_id
