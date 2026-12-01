@@ -78,6 +78,12 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, _exc: Exception):
+    logger.exception("Unhandled request error", extra={"path": request.url.path})
+    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content={"detail": "Internal server error"})
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "knowly-api"}

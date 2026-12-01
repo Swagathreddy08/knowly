@@ -21,8 +21,8 @@ services:
     expose:
       - "8000"
     volumes:
-      - ./uploads:/app/uploads
-      - ./data:/app/data
+      - uploads_data:/app/uploads
+      - backend_data:/app/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,7 +75,7 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -88,4 +88,6 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  uploads_data:
+  backend_data:
 

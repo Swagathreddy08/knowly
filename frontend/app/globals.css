@@ -66,6 +66,20 @@ button {
   font-weight: 700;
 }
 button:disabled { opacity: 0.55; cursor: wait; }
+.text-button {
+  margin-top: 12px;
+  width: 100%;
+  background: transparent;
+  color: #4f67d7;
+  border: 1px solid #ccd5e4;
+}
+.tenant-id {
+  margin-left: auto;
+  margin-right: 12px;
+  color: #6b7588;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .answer { margin-top: 24px; line-height: 1.7; white-space: pre-wrap; }
 .citations { margin-top: 16px; display: grid; gap: 10px; }
 .citation { border-left: 3px solid #7c9cff; background: #f7f8fc; padding: 12px; font-size: 13px; }

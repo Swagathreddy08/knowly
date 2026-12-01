@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 const TOKEN_KEY = "knowly_token";
+const TENANT_KEY = "knowly_tenant";
 
 type DocumentItem = {
   id: string;
@@ -28,9 +29,12 @@ export default function Home() {
   const [citations, setCitations] = useState<Citation[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [authMode, setAuthMode] = useState<"register" | "login">("register");
+  const [tenantId, setTenantId] = useState("");
 
   useEffect(() => {
     setToken(localStorage.getItem(TOKEN_KEY) || "");
+    setTenantId(localStorage.getItem(TENANT_KEY) || "");
   }, []);
 
   useEffect(() => {
@@ -75,7 +79,36 @@ export default function Home() {
     }
 
     localStorage.setItem(TOKEN_KEY, body.access_token);
+    localStorage.setItem(TENANT_KEY, body.tenant_id);
     setToken(body.access_token);
+    setTenantId(body.tenant_id);
+  }
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    const data = new FormData(event.currentTarget);
+    const response = await fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tenant_id: data.get("tenant_id"),
+        email: data.get("email"),
+        password: data.get("password"),
+      }),
+    });
+    const body = await response.json();
+
+    if (!response.ok) {
+      setError(body.detail || "Login failed");
+      return;
+    }
+
+    localStorage.setItem(TOKEN_KEY, body.access_token);
+    localStorage.setItem(TENANT_KEY, body.tenant_id);
+    setToken(body.access_token);
+    setTenantId(body.tenant_id);
   }
 
   async function upload(event: FormEvent<HTMLFormElement>) {
@@ -121,20 +154,42 @@ export default function Home() {
 
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TENANT_KEY);
     setToken("");
+    setTenantId("");
   }
 
   if (!token) {
     return (
       <main className="auth card">
         <h1>Welcome to <span style={{ color: "#4f67d7" }}>Knowly</span></h1>
-        <p>Create your workspace to start indexing organizational knowledge.</p>
-        <form onSubmit={register}>
-          <input name="tenant" placeholder="Workspace name" required minLength={2} />
-          <input name="email" type="email" placeholder="Work email" required />
-          <input name="password" type="password" placeholder="Password (12+ characters)" required minLength={12} />
-          <button type="submit">Create workspace</button>
-        </form>
+        {authMode === "register" ? (
+          <>
+            <p>Create your workspace to start indexing organizational knowledge.</p>
+            <form onSubmit={register}>
+              <input name="tenant" placeholder="Workspace name" required minLength={2} />
+              <input name="email" type="email" placeholder="Work email" required />
+              <input name="password" type="password" placeholder="Password (12+ characters)" required minLength={12} />
+              <button type="submit">Create workspace</button>
+            </form>
+            <button className="text-button" type="button" onClick={() => { setError(""); setAuthMode("login"); }}>
+              Sign in to an existing workspace
+            </button>
+          </>
+        ) : (
+          <>
+            <p>Sign in to your workspace.</p>
+            <form onSubmit={login}>
+              <input name="tenant_id" placeholder="Workspace tenant ID" required />
+              <input name="email" type="email" placeholder="Work email" required />
+              <input name="password" type="password" placeholder="Password" required />
+              <button type="submit">Sign in</button>
+            </form>
+            <button className="text-button" type="button" onClick={() => { setError(""); setAuthMode("register"); }}>
+              Create a workspace
+            </button>
+          </>
+        )}
         {error && <p className="error">{error}</p>}
       </main>
     );
@@ -158,6 +213,7 @@ export default function Home() {
       <main className="main">
         <div className="topbar">
           <h1>Research assistant</h1>
+          {tenantId && <span className="tenant-id">Workspace: {tenantId}</span>}
           <button type="button" onClick={logout}>Sign out</button>
         </div>
 
