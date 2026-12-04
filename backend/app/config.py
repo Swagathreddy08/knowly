@@ -32,11 +32,12 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
         if self.app_env.lower() == "production":
-            unsafe_secrets = {
-                "change-this-to-a-long-random-secret-at-least-32-characters",
-                "replace-with-a-long-random-secret",
-            }
-            if self.jwt_secret in unsafe_secrets:
+            normalized_secret = self.jwt_secret.lower()
+            if (
+                "change-this" in normalized_secret
+                or "replace-with" in normalized_secret
+                or "example" in normalized_secret
+            ):
                 raise ValueError("JWT_SECRET must be explicitly set to a secure value in production")
             if not self.cors_origin_list or "*" in self.cors_origin_list:
                 raise ValueError("CORS_ORIGINS must contain explicit origins in production")

@@ -34,5 +34,6 @@ jobs:
       - name: Install and build frontend
         working-directory: frontend
         run: |
-          npm install --package-lock=false
+          npm ci
+          npm run lint
           npm run build

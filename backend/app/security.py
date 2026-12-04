@@ -35,6 +35,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, encoded: str) -> bool:
+    if len(password.encode("utf-8")) > 1024:
+        return False
     try:
         algorithm, iterations, salt_text, digest_text = encoded.split("$", 3)
         if algorithm != "pbkdf2_sha256":

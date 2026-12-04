@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 import logging
+import re
 from pathlib import Path
+from pathlib import PurePosixPath, PureWindowsPath
 from uuid import uuid4
 
 from fastapi import (
@@ -16,6 +18,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -35,6 +38,12 @@ from .schemas import (
 from .security import create_access_token, get_current_user, hash_password, require_admin, verify_password
 
 logger = logging.getLogger("knowly")
+
+
+def safe_filename(filename: str) -> str:
+    name = PureWindowsPath(filename).name or PurePosixPath(filename).name
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip(".")
+    return (name or "upload")[:255]
 
 
 @asynccontextmanager
@@ -67,7 +76,8 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    if settings.app_env == "production":
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
+    if settings.app_env == "production" and (request.url.scheme == "https" or forwarded_proto == "https"):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
@@ -107,18 +117,25 @@ def ready(db: Session = Depends(get_db)) -> dict[str, str]:
 
 @app.post("/auth/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: TenantRegistration, db: Session = Depends(get_db)):
-    tenant = Tenant(name=payload.tenant_name)
-    db.add(tenant)
-    db.flush()
-    user = User(
-        tenant_id=tenant.id,
-        email=str(payload.email).lower(),
-        password_hash=hash_password(payload.password),
-        role=Role.admin,
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    try:
+        tenant = Tenant(name=payload.tenant_name)
+        db.add(tenant)
+        db.flush()
+        user = User(
+            tenant_id=tenant.id,
+            email=str(payload.email).lower(),
+            password_hash=hash_password(payload.password),
+            role=Role.admin,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists in this workspace.",
+        ) from exc
     return TokenResponse(
         access_token=create_access_token(user),
         tenant_id=tenant.id,
@@ -221,7 +238,7 @@ async def upload_document(
 
     tenant_dir = settings.upload_dir / user.tenant_id
     tenant_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = Path(file.filename or "upload").name
+    safe_name = safe_filename(file.filename)
     unique_name = f"{uuid4().hex}-{safe_name}"
     storage_path = tenant_dir / unique_name
     storage_path.write_bytes(data)
