@@ -24,3 +24,6 @@ test = ["pytest>=8,<9", "pytest-cov>=6,<7"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.setuptools.packages.find]
+include = ["app*"]
+
