@@ -218,7 +218,7 @@ async def upload_document(
     db: Session = Depends(get_db),
 ):
     if not file.filename:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Filename is required")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a file before uploading.")
     allowed = {
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -227,14 +227,20 @@ async def upload_document(
     }
     content_type = file.content_type or "application/octet-stream"
     if content_type not in allowed:
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported file type")
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="This file type isn't supported. Try a PDF, Word, CSV, or text file.",
+        )
 
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
     data = await file.read(max_bytes + 1)
     if not data:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This file is empty.")
     if len(data) > max_bytes:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File is too large")
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"This file is too large. Choose a file smaller than {settings.max_upload_size_mb} MB.",
+        )
 
     tenant_dir = settings.upload_dir / user.tenant_id
     tenant_dir.mkdir(parents=True, exist_ok=True)
@@ -279,7 +285,7 @@ def get_document(
         select(Document).where(Document.id == document_id, Document.tenant_id == user.tenant_id)
     )
     if not document:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="We couldn't find that document.")
     return document
 
 
@@ -293,7 +299,7 @@ def delete_document(
         select(Document).where(Document.id == document_id, Document.tenant_id == user.tenant_id)
     )
     if not document:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="We couldn't find that document.")
     try:
         Path(document.storage_path).unlink(missing_ok=True)
     except OSError:
@@ -315,7 +321,10 @@ def query_knowledge(
         )
     ).all()
     if not indexed_document_ids:
-        return AnswerResponse(answer="No processed documents are available.", citations=[])
+        return AnswerResponse(
+            answer="Add a document and wait until it's ready before asking a question.",
+            citations=[],
+        )
 
     chunks = db.scalars(
         select(DocumentChunk)

@@ -1,17 +1,17 @@
 # Knowly
 
-Knowly helps teams turn their documents into a private, searchable knowledge base. Upload material, wait for it to be prepared, and ask questions in everyday language.
+Knowly gives teams a private place to add their documents and ask questions in everyday language. Upload a file, wait for it to be prepared, and find answers with supporting passages.
 
 The app is built with Next.js and FastAPI, and includes PostgreSQL, Redis, Apache Tika, and optional AI-powered reranking and answers.
 
 ## What you can do
 
-- Create a private workspace
+- Create a private workspace for your team
 - Sign in with an email address and workspace ID
-- Upload PDF, Word, CSV, and text documents
-- Track when a document is ready to search
-- Ask questions and see supporting passages
-- Keep one workspace separate from every other workspace
+- Add PDF, Word, CSV, or text documents
+- See when a document is ready for questions
+- Ask for answers and review the supporting passages
+- Keep each team's documents separate
 
 ## Architecture
 

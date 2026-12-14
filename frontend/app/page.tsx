@@ -22,10 +22,10 @@ type Citation = {
 };
 
 const documentStatusLabels: Record<DocumentItem["status"], string> = {
-  uploaded: "Waiting to process",
-  processing: "Reading document",
-  indexed: "Ready to search",
-  failed: "Could not process",
+  uploaded: "Waiting to prepare",
+  processing: "Preparing document",
+  indexed: "Ready for questions",
+  failed: "Needs attention",
 };
 
 async function readError(response: Response, fallback: string) {
@@ -91,13 +91,13 @@ export default function Home() {
         }),
       });
     } catch {
-      setError("We could not reach the service. Please try again.");
+      setError("We couldn't reach Knowly. Check your connection and try again.");
       return;
     }
     const body = await response.json();
 
     if (!response.ok) {
-      setError(typeof body.detail === "string" ? body.detail : "We could not create this workspace.");
+      setError(typeof body.detail === "string" ? body.detail : "We couldn't create your workspace. Please try again.");
       return;
     }
 
@@ -124,13 +124,13 @@ export default function Home() {
         }),
       });
     } catch {
-      setError("We could not reach the service. Please try again.");
+      setError("We couldn't reach Knowly. Check your connection and try again.");
       return;
     }
     const body = await response.json();
 
     if (!response.ok) {
-      setError(typeof body.detail === "string" ? body.detail : "We could not sign you in.");
+      setError(typeof body.detail === "string" ? body.detail : "We couldn't sign you in. Please try again.");
       return;
     }
 
@@ -156,12 +156,12 @@ export default function Home() {
       });
     } catch {
       setIsUploading(false);
-      setError("The upload could not be completed. Please try again.");
+      setError("This upload didn't finish. Please try again.");
       return;
     }
     setIsUploading(false);
     if (!response.ok) {
-      setError(await readError(response, "We could not upload this document."));
+      setError(await readError(response, "We couldn't add this document. Please try again."));
       return;
     }
     const document = await response.json();
@@ -181,13 +181,13 @@ export default function Home() {
       });
     } catch {
       setIsAsking(false);
-      setError("We could not answer that just now. Please try again.");
+      setError("We couldn't answer that right now. Please try again.");
       return;
     }
     setIsAsking(false);
     const body = await response.json();
     if (!response.ok) {
-      setError(typeof body.detail === "string" ? body.detail : "We could not answer that question.");
+      setError(typeof body.detail === "string" ? body.detail : "We couldn't answer that question. Please try again.");
       return;
     }
     setAnswer(body.answer);
@@ -207,11 +207,11 @@ export default function Home() {
         <h1>Welcome to <span style={{ color: "#4f67d7" }}>Knowly</span></h1>
         {authMode === "register" ? (
           <>
-            <p>Bring your team's documents together, then ask questions in plain language.</p>
+            <p>Turn your team’s documents into answers everyone can find.</p>
             <form onSubmit={register}>
               <input name="tenant" placeholder="Workspace name" required minLength={2} />
               <input name="email" type="email" placeholder="Email address" required />
-              <input name="password" type="password" placeholder="Choose a password (12+ characters)" required minLength={12} />
+              <input name="password" type="password" placeholder="Create a password (12+ characters)" required minLength={12} />
               <button type="submit">Create my workspace</button>
             </form>
             <button className="text-button" type="button" onClick={() => { setError(""); setAuthMode("login"); }}>
@@ -222,8 +222,8 @@ export default function Home() {
           <>
             <p>Sign in to your workspace.</p>
             <form onSubmit={login}>
-              <input name="tenant_id" placeholder="Workspace tenant ID" required />
-              <input name="email" type="email" placeholder="Work email" required />
+              <input name="tenant_id" placeholder="Workspace ID" required />
+              <input name="email" type="email" placeholder="Email address" required />
               <input name="password" type="password" placeholder="Password" required />
               <button type="submit">Sign in</button>
             </form>
@@ -242,7 +242,7 @@ export default function Home() {
       <aside className="sidebar">
         <div className="brand">Knowly<span>.</span></div>
         <h2>Your documents</h2>
-        {documents.length === 0 && <p className="empty-state">No documents yet. Add one to get started.</p>}
+        {documents.length === 0 && <p className="empty-state">Nothing here yet. Add a document to get started.</p>}
         {documents.map((document) => (
           <div className="document" key={document.id}>
             <div>{document.filename}</div>
@@ -259,14 +259,14 @@ export default function Home() {
 
       <main className="main">
         <div className="topbar">
-          <h1>Research assistant</h1>
-          {tenantId && <span className="tenant-id">Workspace: {tenantId}</span>}
+          <h1>Ask Knowly</h1>
+          {tenantId && <span className="tenant-id">Workspace ID: {tenantId}</span>}
           <button type="button" onClick={logout}>Sign out</button>
         </div>
 
         <section className="card" style={{ marginTop: 24 }}>
           <h2>Add a document</h2>
-          <p className="section-help">PDF, Word, CSV, or plain text documents are supported.</p>
+          <p className="section-help">You can add PDF, Word, CSV, or plain text files.</p>
           <form className="upload-row" onSubmit={upload}>
             <input name="file" type="file" accept=".pdf,.docx,.csv,.txt" required />
             <button type="submit" disabled={isUploading}>{isUploading ? "Uploading..." : "Add document"}</button>
@@ -274,8 +274,8 @@ export default function Home() {
         </section>
 
         <section className="card" style={{ marginTop: 16 }}>
-          <h2>Ask your documents</h2>
-          <p className="section-help">Answers are drawn from the documents in this workspace.</p>
+          <h2>Find an answer</h2>
+          <p className="section-help">Knowly will use the documents in this workspace as sources.</p>
           <form className="query-row" onSubmit={ask}>
             <input
               type="text"
@@ -294,7 +294,7 @@ export default function Home() {
             <div className="citations">
               {citations.map((citation) => (
                 <div className="citation" key={`${citation.document_id}-${citation.chunk_index}`}>
-                  <strong>{citation.filename} · chunk {citation.chunk_index + 1}</strong>
+                  <strong>{citation.filename} · supporting passage {citation.chunk_index + 1}</strong>
                   <p>{citation.excerpt}</p>
                 </div>
               ))}

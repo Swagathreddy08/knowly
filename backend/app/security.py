@@ -76,17 +76,17 @@ def get_current_user(
         user_id = payload.get("sub")
         tenant_id = payload.get("tenant_id")
         if not user_id or not tenant_id:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please sign in again.")
     except JWTError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token") from exc
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Your sign-in has expired. Please sign in again.") from exc
 
     user = db.scalar(select(User).where(User.id == user_id, User.tenant_id == tenant_id))
     if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="We couldn't find your account. Please sign in again.")
     return user
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
     if user.role != Role.admin:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrator role required")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only workspace administrators can do this.")
     return user
