@@ -13,6 +13,7 @@ dependencies = [
   "python-multipart>=0.0.34,<1",
   "httpx>=0.29.0,<1",
   "email-validator>=2.4.0,<3",
+  
   "python-docx>=1.2.0,<2",
   "pypdf>=7.3.1,<8",
   "psycopg[binary]>=3.3.10,<4",
